@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Ректор: битва вузов — РЭУ им. Плеханова в 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Unbounded:wght@600;800&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#1E1A16; --muted:#6B6257; --panel:rgba(255,252,246,.92); --line:rgba(30,26,22,.12); --accent:#F2994A; --accent-ink:#5A2E07; }
+  body.night { --ink:#F4EEDC; --muted:#A3ACC7; --panel:rgba(16,23,48,.9); --line:rgba(255,255,255,.12); }
+  html, body { margin:0; height:100%; font-family: Manrope, system-ui, sans-serif; color:var(--ink); background:#EFE9DD; }
+  body.night { background:#0F1733; }
+  #map { position:fixed; inset:0; }
+  .card { position:fixed; left:12px; top:12px; max-width:min(360px, calc(100vw - 24px)); background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:14px 16px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow:0 6px 24px rgba(0,0,0,.12); z-index:2; }
+  .eyebrow { font-family: Unbounded, sans-serif; font-weight:800; font-size:11px; letter-spacing:.16em; color:var(--accent); }
+  .title { font-family: Unbounded, sans-serif; font-weight:800; font-size:18px; line-height:1.2; margin:6px 0 4px; }
+  .sub { font-size:13px; color:var(--muted); line-height:1.4; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }
+  .chip { font-size:12px; font-weight:700; padding:5px 10px; border-radius:999px; background:rgba(242,153,74,.18); color:var(--ink); border:1px solid rgba(242,153,74,.45); }
+  .dock { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(16px + env(safe-area-inset-bottom)); width:min(640px, calc(100vw - 24px)); background:var(--panel); border:1px solid var(--line); border-radius:20px; padding:10px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow:0 6px 24px rgba(0,0,0,.14); z-index:2; display:flex; flex-direction:column; gap:8px; }
+  .row { display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; }
+  .row::-webkit-scrollbar { display:none; }
+  button { font:inherit; font-size:13px; font-weight:700; color:var(--ink); background:transparent; border:1px solid var(--line); border-radius:12px; padding:0 12px; min-height:44px; white-space:nowrap; cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  button.on { background:var(--accent); color:#1E1206; border-color:var(--accent); }
+  .hint { font-size:12px; color:var(--muted); text-align:center; }
+  .status { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:16px 18px; max-width:320px; text-align:center; font-size:14px; line-height:1.45; z-index:3; display:none; }
+  .pin { display:flex; flex-direction:column; align-items:center; pointer-events:none; }
+  .pin span { font-family: Unbounded, sans-serif; font-weight:800; font-size:12px; color:#1E1206; background:var(--accent); padding:6px 10px; border-radius:10px; box-shadow:0 4px 14px rgba(0,0,0,.25); white-space:nowrap; }
+  .pin i { width:2px; height:26px; background:var(--accent); }
+  .maplibregl-ctrl-top-right { top:12px; right:12px; }
+  .num { font-family: Unbounded, sans-serif; font-weight:800; font-size:12px; color:#FFFFFF; background:#1E1A16; border:2px solid var(--accent); border-radius:9px; padding:3px 7px; white-space:nowrap; pointer-events:none; box-shadow:0 3px 10px rgba(0,0,0,.3); }
+  .num small { font-weight:600; opacity:.75; font-size:10px; margin-left:4px; }
+  .back { position:fixed; right:12px; top:12px; z-index:3; background:#FF6B1A; color:#fff; font:800 14px/1 system-ui,sans-serif; padding:10px 14px; border-radius:14px; box-shadow:0 4px 0 #C2470A; text-decoration:none; }
+  #diag { display:none; }
+  @media (max-width:520px) { .dock .hint{display:none} .card .sub{font-size:11px}  .title{font-size:16px} .card{padding:12px 14px} }
+</style>
+</head>
+<body>
+<div id="map" aria-label="3D-карта района РЭУ им. Г. В. Плеханова"></div>
+
+<a class="back" id="backBtn" href="index.html">← В игру</a>
+<div class="card">
+  <div class="eyebrow">РЕКТОР · БИТВА ВУЗОВ</div>
+  <div class="title" id="uniTitle">РЭУ им. Г. В. Плеханова</div>
+  <div class="sub" id="uniSub">Стремянный переулок, 36 · контуры и высоты из OpenStreetMap · архитектура корпусов по фотографиям РЭУ</div>
+  <div class="chips"><span class="chip" id="campusCount">Ищу корпуса кампуса…</span></div>
+  <div class="sub" id="diag" style="margin-top:8px">3D-движок: загружается…</div>
+</div>
+
+<div class="dock">
+  <div class="row" role="group" aria-label="Вуз">
+    <button id="u-reu" class="on">Плешка</button>
+    <button id="u-msu">МГУ</button>
+  </div>
+  <div class="row" role="group" aria-label="Ракурсы">
+    <button id="v-overview" class="on">Обзор</button>
+    <button id="v-close">Вблизи</button>
+    <button id="v-top">Сверху</button>
+    <button id="v-north">С севера</button>
+    <button id="v-east">С востока</button>
+    <button id="v-south">С юга</button>
+    <button id="v-west">С запада</button>
+    <button id="v-orbit">Облёт 360°</button>
+  </div>
+  <div class="row" role="group" aria-label="Оформление">
+    <button id="t-day" class="on">День</button>
+    <button id="t-night">Ночь</button>
+    <button id="t-windows" class="on">Окна</button>
+    <button id="v-moscow">Вся Москва</button>
+  </div>
+  <div class="hint">Крутить: правая кнопка мыши или два пальца · Наклон: Ctrl + перетаскивание</div>
+</div>
+
+<div class="status" id="status"></div>
+
+<script>
+// Движок карты грузится по очереди с нескольких серверов: если один недоступен, берётся следующий.
+(function () {
+  var V = '4.7.1';
+  var CDNS = [
+    { js:'https://cdn.jsdelivr.net/npm/maplibre-gl@' + V + '/dist/maplibre-gl.js', css:'https://cdn.jsdelivr.net/npm/maplibre-gl@' + V + '/dist/maplibre-gl.css' },
+    { js:'https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/' + V + '/maplibre-gl.js', css:'https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/' + V + '/maplibre-gl.css' },
+    { js:'https://unpkg.com/maplibre-gl@' + V + '/dist/maplibre-gl.js', css:'https://unpkg.com/maplibre-gl@' + V + '/dist/maplibre-gl.css' },
+    { js:'https://fastly.jsdelivr.net/npm/maplibre-gl@' + V + '/dist/maplibre-gl.js', css:'https://fastly.jsdelivr.net/npm/maplibre-gl@' + V + '/dist/maplibre-gl.css' }
+  ];
+  var i = 0;
+  function tryNext() {
+    if (i >= CDNS.length) { window.__startMap(false); return; }
+    var c = CDNS[i++];
+    var s = document.createElement('script');
+    s.src = c.js;
+    s.onload = function () {
+      var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = c.css; document.head.appendChild(l);
+      window.__startMap(true);
+    };
+    s.onerror = function () { s.remove(); tryNext(); };
+    document.head.appendChild(s);
+  }
+  window.__tryEngines = tryNext;
+})();
+</script>
+<script>
+window.__startMap = function (engineOk) {
+  var UNIS = {
+    reu: { name:'Плешка', title:'РЭУ им. Г. В. Плеханова', sub:'Стремянный переулок, 36 · контуры и высоты из OpenStreetMap · архитектура корпусов по фотографиям РЭУ', center:[37.628056, 55.727778], radius:400, dz:0 },
+    msu: { name:'МГУ', title:'МГУ им. М. В. Ломоносова', sub:'Ленинские горы, 1 · главное здание 1953 года, 235 м со шпилем · высоты частей из OpenStreetMap', center:[37.53058, 55.70316], radius:450, dz:-1.0 }
+  };
+  var START = (location.search.match(/[?&]u=(reu|msu)/) || [])[1] || 'reu';
+  var CENTER = UNIS[START].center;
+  var statusEl = document.getElementById('status');
+  function showStatus(t) { statusEl.textContent = t; statusEl.style.display = 'block'; }
+
+  if (!engineOk || typeof maplibregl === 'undefined') {
+    showStatus('Не загрузился движок карты ни с одного из 4 серверов. Открой файл в Chrome (не в предпросмотре) и проверь интернет.');
+    return;
+  }
+
+  var THEMES = {
+    day: { bg:'#EFE9DD', water:'#A9CBE0', park:'#C6DFB4', wood:'#B2D29F', campusGround:'#F1E9DA', road:'#FFFFFF', minor:'#FBF8F2', casing:'#D8CFBF', rail:'#B3A999', building:'#DDD5C7', label:'#5A5248', halo:'#FFFFFF', light:0.35,
+           roof:'#CBC2B2', campusRoof:'#D9792C', glow:'#FFB75E', glowOpacity:0, metro:'#C2412D',
+           wall:'#DDD5C7', frame:'#C9BFAE', glass:['#9DB4C8','#8EA7BD','#A9BFD1','#7F99B1'], lit:[], litP:0,
+           campusWall:'#F2994A', campusFrame:'#DD8237', campusGlass:['#8FA9C2','#A2B9CF','#7F99B3'], campusLitP:0,
+           sky:'#BFD8EE', horizon:'#F3EBDD', fog:'#EFE9DD' },
+    night:{ bg:'#0F1733', water:'#1B3765', park:'#152E31', wood:'#13292C', campusGround:'#141C3A', road:'#2C3A6B', minor:'#222D55', casing:'#0B1128', rail:'#3A4677', building:'#2A3768', label:'#A3ACC7', halo:'#0F1733', light:0.5,
+           roof:'#1E2950', campusRoof:'#B8621F', glow:'#FFB75E', glowOpacity:0.28, metro:'#FF7A66',
+           wall:'#28356A', frame:'#222E5C', glass:['#141C3E','#18224A','#111834'], lit:['#FFD27A','#FFC25C','#FFE6A8','#FFDDA0'], litP:0.42,
+           campusWall:'#C9702A', campusFrame:'#B35F20', campusGlass:['#2A2440','#231E38'], campusLitP:0.72,
+           sky:'#0B1230', horizon:'#26305E', fog:'#0F1733' }
+  };
+
+  // Текстура окон: стена + сетка окон 4×4. Ночью часть окон горит.
+  function seeded(seed) { return function () { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; }; }
+  function windowImage(wall, frame, glass, lit, litP, seed) {
+    var S = 64, cv = document.createElement('canvas'); cv.width = S; cv.height = S;
+    var g = cv.getContext('2d'), rnd = seeded(seed);
+    g.fillStyle = wall; g.fillRect(0, 0, S, S);
+    for (var r = 0; r < 4; r++) {
+      g.fillStyle = frame; g.fillRect(0, r * 16 + 14, S, 2);
+      for (var c = 0; c < 4; c++) {
+        var on = lit.length && rnd() < litP;
+        g.fillStyle = on ? lit[Math.floor(rnd() * lit.length)] : glass[Math.floor(rnd() * glass.length)];
+        g.fillRect(c * 16 + 4, r * 16 + 3, 8, 9);
+        if (on) { g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(c * 16 + 4, r * 16 + 3, 8, 2); }
+        else { g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(c * 16 + 5, r * 16 + 4, 2, 7); }
+      }
+    }
+    return g.getImageData(0, 0, S, S);
+  }
+  function themeImages(t) {
+    return {
+      'win-base': windowImage(t.wall, t.frame, t.glass, t.lit, t.litP, 7),
+      'win-campus': windowImage(t.campusWall, t.campusFrame, t.campusGlass, t.lit, t.campusLitP, 11)
+    };
+  }
+  var windowsOn = true;
+  function wallHeight() { return ['coalesce', ['get', 'render_height'], 10]; }
+
+  var style = {
+    version: 8,
+    glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+    sources: { omt: { type:'vector', url:'https://tiles.openfreemap.org/planet' } },
+    layers: [
+      { id:'bg', type:'background', paint:{ 'background-color': THEMES.day.bg } },
+      { id:'campus-ground', type:'fill', source:'omt', 'source-layer':'landuse', filter:['in',['get','class'],['literal',['university','college']]], paint:{ 'fill-color': THEMES.day.campusGround } },
+      { id:'wood', type:'fill', source:'omt', 'source-layer':'landcover', filter:['in',['get','class'],['literal',['wood','grass','farmland']]], paint:{ 'fill-color': THEMES.day.wood } },
+      { id:'park', type:'fill', source:'omt', 'source-layer':'park', paint:{ 'fill-color': THEMES.day.park } },
+      { id:'campus-outline', type:'line', source:'omt', 'source-layer':'landuse', filter:['in',['get','class'],['literal',['university','college']]], paint:{ 'line-color':'#F2994A', 'line-width':['interpolate',['linear'],['zoom'],13,1,18,3], 'line-dasharray':[2,1.5], 'line-opacity':0.8 } },
+      { id:'water', type:'fill', source:'omt', 'source-layer':'water', paint:{ 'fill-color': THEMES.day.water } },
+      { id:'waterway', type:'line', source:'omt', 'source-layer':'waterway', paint:{ 'line-color': THEMES.day.water, 'line-width':2 } },
+      { id:'rail', type:'line', source:'omt', 'source-layer':'transportation', filter:['==',['get','class'],'rail'], paint:{ 'line-color': THEMES.day.rail, 'line-width':['interpolate',['linear'],['zoom'],13,0.8,18,3], 'line-dasharray':[3,2] } },
+      { id:'roads-glow', type:'line', source:'omt', 'source-layer':'transportation', filter:['in',['get','class'],['literal',['trunk','primary','secondary','tertiary']]], layout:{ 'line-cap':'round','line-join':'round' }, paint:{ 'line-color': THEMES.day.glow, 'line-opacity': THEMES.day.glowOpacity, 'line-blur':['interpolate',['linear'],['zoom'],13,2,18,12], 'line-width':['interpolate',['exponential',1.6],['zoom'],13,3,18,34] } },
+      { id:'roads-casing', type:'line', source:'omt', 'source-layer':'transportation', filter:['in',['get','class'],['literal',['motorway','trunk','primary','secondary','tertiary']]], layout:{ 'line-cap':'round','line-join':'round' }, paint:{ 'line-color': THEMES.day.casing, 'line-width':['interpolate',['exponential',1.6],['zoom'],12,2,18,30] } },
+      { id:'roads-minor', type:'line', source:'omt', 'source-layer':'transportation', filter:['in',['get','class'],['literal',['minor','service','track','path']]], layout:{ 'line-cap':'round','line-join':'round' }, paint:{ 'line-color': THEMES.day.minor, 'line-width':['interpolate',['exponential',1.6],['zoom'],13,0.6,18,10] } },
+      { id:'roads-major', type:'line', source:'omt', 'source-layer':'transportation', filter:['in',['get','class'],['literal',['motorway','trunk','primary','secondary','tertiary']]], layout:{ 'line-cap':'round','line-join':'round' }, paint:{ 'line-color': THEMES.day.road, 'line-width':['interpolate',['exponential',1.6],['zoom'],12,1.2,18,24] } },
+      { id:'buildings', type:'fill-extrusion', source:'omt', 'source-layer':'building', minzoom:13, filter:['!=',['get','hide_3d'],true],
+        paint:{ 'fill-extrusion-color': THEMES.day.building,
+                'fill-extrusion-height':['coalesce',['get','render_height'],10],
+                'fill-extrusion-base':['coalesce',['get','render_min_height'],0],
+                'fill-extrusion-opacity':1 } },
+      { id:'roofs', type:'fill-extrusion', source:'omt', 'source-layer':'building', minzoom:13, filter:['!=',['get','hide_3d'],true],
+        paint:{ 'fill-extrusion-color': THEMES.day.roof,
+                'fill-extrusion-base':['coalesce',['get','render_height'],10],
+                'fill-extrusion-height':['+',['coalesce',['get','render_height'],10],0.45],
+                'fill-extrusion-vertical-gradient':false } },
+      { id:'metro-labels', type:'symbol', source:'omt', 'source-layer':'poi', minzoom:13.5,
+        filter:['all',['==',['get','class'],'railway'],['has','name']],
+        layout:{ 'text-field':['concat','М  ',['coalesce',['get','name:ru'],['get','name']]], 'text-font':['Noto Sans Bold'], 'text-size':13, 'text-allow-overlap':false },
+        paint:{ 'text-color': THEMES.day.metro, 'text-halo-color': THEMES.day.halo, 'text-halo-width':1.8 } },
+      { id:'road-names', type:'symbol', source:'omt', 'source-layer':'transportation_name', minzoom:15,
+        filter:['in',['get','class'],['literal',['trunk','primary','secondary']]],
+        layout:{ 'symbol-placement':'line', 'text-field':['coalesce',['get','name:ru'],['get','name']], 'text-font':['Noto Sans Regular'], 'text-size':12, 'symbol-spacing':400 },
+        paint:{ 'text-color': THEMES.day.label, 'text-halo-color': THEMES.day.halo, 'text-halo-width':1.4, 'text-opacity':0.85 } }
+    ]
+  };
+
+  var map = new maplibregl.Map({
+    container:'map', style:style, center:CENTER, zoom:16.4 + UNIS[START].dz, pitch:58, bearing:-25,
+    maxPitch:80, maxZoom:19.2, antialias:true, pixelRatio:Math.min(window.devicePixelRatio || 1, 1.5), attributionControl:{ compact:true }
+  });
+  map.addControl(new maplibregl.NavigationControl({ visualizePitch:true }), 'top-right');
+
+  var loadFailed = false;
+  map.on('error', function (e) {
+    if (!loadFailed && e && e.error && /Failed to fetch|NetworkError|status/i.test(String(e.error.message || ''))) {
+      loadFailed = true;
+      showStatus('Карта не загрузилась. Проверь интернет. Если сервер карт недоступен из твоей сети, напиши мне — переключу на другой источник.');
+    }
+  });
+
+  // Метка вуза
+  Object.keys(UNIS).forEach(function (u) {
+    var pinEl = document.createElement('div');
+    pinEl.className = 'pin';
+    pinEl.innerHTML = '<span>' + UNIS[u].name + '</span><i></i>';
+    new maplibregl.Marker({ element:pinEl, anchor:'bottom' }).setLngLat(UNIS[u].center).addTo(map);
+  });
+
+  // ---------- Поиск корпусов кампуса ----------
+  function polysOf(g) { return g.type === 'Polygon' ? [g.coordinates] : (g.type === 'MultiPolygon' ? g.coordinates : []); }
+  function inRing(p, r) {
+    var ins = false;
+    for (var i = 0, j = r.length - 1; i < r.length; j = i++) {
+      var xi = r[i][0], yi = r[i][1], xj = r[j][0], yj = r[j][1];
+      if (((yi > p[1]) !== (yj > p[1])) && (p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi)) ins = !ins;
+    }
+    return ins;
+  }
+  function inPoly(p, poly) {
+    if (!inRing(p, poly[0])) return false;
+    for (var k = 1; k < poly.length; k++) if (inRing(p, poly[k])) return false;
+    return true;
+  }
+  function bbox(poly) {
+    var b = [Infinity, Infinity, -Infinity, -Infinity];
+    poly[0].forEach(function (c) { b[0] = Math.min(b[0], c[0]); b[1] = Math.min(b[1], c[1]); b[2] = Math.max(b[2], c[0]); b[3] = Math.max(b[3], c[1]); });
+    return b;
+  }
+  function touch(a, b, eps) { return !(a[2] + eps < b[0] || b[2] + eps < a[0] || a[3] + eps < b[1] || b[3] + eps < a[1]); }
+  function centroid(ring) { var x = 0, y = 0, n = ring.length - 1 || 1; for (var i = 0; i < n; i++) { x += ring[i][0]; y += ring[i][1]; } return [x / n, y / n]; }
+  function distM(a, b) { var dx = (a[0] - b[0]) * 111320 * Math.cos(b[1] * Math.PI / 180); var dy = (a[1] - b[1]) * 110540; return Math.sqrt(dx * dx + dy * dy); }
+  function grow(ring, c, f) { return ring.map(function (p) { return [c[0] + (p[0] - c[0]) * f, c[1] + (p[1] - c[1]) * f]; }); }
+
+  var ST = {}, currentTheme = 'day', cur = START;
+  Object.keys(UNIS).forEach(function (u) { ST[u] = { count:-1, feats:null, c3:null, treeCount:-1, trees:null }; });
+  function updateChip() {
+    var st = ST[cur], n = st.feats ? st.feats.length : 0;
+    document.getElementById('campusCount').textContent = n
+      ? (st.c3 ? 'Корпусов в детальном 3D: ' + n : 'Корпуса кампуса подсвечены: ' + n)
+      : 'Подлетаем к кампусу…';
+  }
+
+  // ---------- three.js: детальные корпуса в архитектуре РЭУ ----------
+  function loadThree(cb) {
+    var urls = ['https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js', 'https://unpkg.com/three@0.149.0/build/three.min.js', 'https://fastly.jsdelivr.net/npm/three@0.149.0/build/three.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'];
+    var k = 0;
+    (function next() {
+      if (k >= urls.length) { cb(false); return; }
+      var s = document.createElement('script'); s.src = urls[k++];
+      s.onload = function () { cb(typeof THREE !== 'undefined'); };
+      s.onerror = function () { s.remove(); next(); };
+      document.head.appendChild(s);
+    })();
+  }
+
+  function initCampus3D(uid) {
+    var T = THREE;
+    var origin = maplibregl.MercatorCoordinate.fromLngLat(UNIS[uid].center, 0);
+    var s = origin.meterInMercatorCoordinateUnits();
+    var scene = new T.Scene(), camera = new T.Camera(), group = new T.Group();
+    scene.add(group);
+    var renderer = null, theme = 'day', pending = null, lw = 0, lh = 0, mapRef = null, ready = false, ANISO = 4;
+    var nightOnly = [], emissives = [], treeGroup = new T.Group(), pendingTrees = null;
+    scene.add(treeGroup);
+
+    var hemi = new T.HemisphereLight(0xdfeaff, 0xb39e7e, 0.7); scene.add(hemi);
+    var sun = new T.DirectionalLight(0xfff0d8, 1.3);
+    sun.position.set(-180, 240, 160); sun.castShadow = true;
+    var sc = sun.shadow.camera; sc.left = -300; sc.right = 300; sc.top = 300; sc.bottom = -300; sc.near = 1; sc.far = 1400;
+    sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.6;
+    scene.add(sun); scene.add(sun.target);
+    var shadowMat = new T.ShadowMaterial({ opacity:0.3 });
+    var plane = new T.Mesh(new T.PlaneGeometry(800, 800), shadowMat);
+    plane.rotation.x = -Math.PI / 2; plane.position.y = 0.04; plane.receiveShadow = true; plane.frustumCulled = false;
+    scene.add(plane);
+
+    // ===== Текстуры =====
+    function cnv(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+    function tex(c, srgb) { var t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = ANISO; if (srgb) t.encoding = T.sRGBEncoding; return t; }
+    function noise(g, w, h, base, rnd, amt) {
+      g.fillStyle = base; g.fillRect(0, 0, w, h);
+      for (var i = 0; i < w * h / 36; i++) {
+        var a = rnd() * amt;
+        g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,' + a + ')' : 'rgba(80,60,40,' + a + ')';
+        g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 3, 1 + rnd() * 2);
+      }
+    }
+    function glass(g, x, y, w, h, top, bot) {
+      var gr = g.createLinearGradient(x, y, x + w * 0.4, y + h);
+      gr.addColorStop(0, top || '#8AA3B8'); gr.addColorStop(0.5, '#4A6175'); gr.addColorStop(1, bot || '#26343F');
+      g.fillStyle = gr; g.fillRect(x, y, w, h);
+    }
+    function lit(g, x, y, w, h, rnd) {
+      var WARM = ['#FFC874', '#FFD99A', '#FFB65C', '#FFE3B0', '#FFF0D0', '#EAF4FF'];
+      var gr = g.createLinearGradient(x, y, x, y + h);
+      gr.addColorStop(0, WARM[Math.floor(rnd() * WARM.length)]); gr.addColorStop(1, '#7A4A1C');
+      g.fillStyle = gr; g.fillRect(x, y, w, h);
+    }
+    var WHITE = '#F3EEE3';
+
+    // Стиль «модерн 1900-х»: бледно-жёлтая штукатурка, высокие окна в белых наличниках с сандриками, белые пилястры и пояса.
+    function nouveauUpper(rnd) {
+      var NX = 12, NY = 4, CW = 64, CH = 96, a = cnv(CW * NX, CH * NY), e = cnv(CW * NX, CH * NY);
+      var ga = a.getContext('2d'), ge = e.getContext('2d');
+      noise(ga, a.width, a.height, '#E8D395', rnd, 0.07);
+      ge.fillStyle = '#000'; ge.fillRect(0, 0, e.width, e.height);
+      for (var y = 0; y < NY; y++) for (var x = 0; x < NX; x++) {
+        var cx = x * CW, cy = y * CH, ww = 28, wh = 54, wx = cx + 18, wy = cy + 20;
+        ga.fillStyle = WHITE; ga.fillRect(cx, cy + CH - 8, CW, 6);
+        ga.fillStyle = 'rgba(70,50,30,0.25)'; ga.fillRect(cx, cy + CH - 2, CW, 2);
+        if (x % 3 === 0) { ga.fillStyle = WHITE; ga.fillRect(cx, cy, 8, CH - 8); ga.fillStyle = 'rgba(70,50,30,0.22)'; ga.fillRect(cx + 8, cy, 2, CH - 8); }
+        ga.fillStyle = WHITE; ga.fillRect(wx - 5, wy - 5, ww + 10, wh + 10);
+        ga.fillRect(wx - 9, wy - 12, ww + 18, 5);
+        ga.fillStyle = 'rgba(70,50,30,0.3)'; ga.fillRect(wx - 9, wy - 7, ww + 18, 2);
+        glass(ga, wx, wy, ww, wh);
+        ga.fillStyle = WHITE; ga.fillRect(wx + ww / 2 - 1, wy, 2, wh); ga.fillRect(wx, wy + 16, ww, 2); ga.fillRect(wx, wy + 36, ww, 2);
+        ga.fillStyle = WHITE; ga.fillRect(wx - 6, wy + wh + 5, ww + 12, 3);
+        if (rnd() < 0.5) { lit(ge, wx, wy, ww, wh, rnd); ge.fillStyle = '#000'; ge.fillRect(wx + ww / 2 - 1, wy, 2, wh); ge.fillRect(wx, wy + 16, ww, 2); ge.fillRect(wx, wy + 36, ww, 2); }
+      }
+      return { a:a, e:e, NX:NX, NY:NY, MW:3.4 };
+    }
+    function nouveauGround(rnd) {
+      var GX = 6, C = 128, a = cnv(C * GX, C), e = cnv(C * GX, C);
+      var ga = a.getContext('2d'), ge = e.getContext('2d');
+      noise(ga, a.width, a.height, '#E2CA86', rnd, 0.08);
+      for (var yy = 14; yy < C - 14; yy += 16) { ga.fillStyle = 'rgba(255,255,255,0.35)'; ga.fillRect(0, yy, a.width, 2); }
+      ga.fillStyle = '#B9AE9C'; ga.fillRect(0, C - 14, a.width, 14);
+      ge.fillStyle = '#000'; ge.fillRect(0, 0, e.width, e.height);
+      for (var i = 0; i < GX; i++) {
+        var bx = i * C, door = i === 2, ww = door ? 56 : 48, wh = door ? 92 : 64, wx = bx + (C - ww) / 2, wy = door ? C - 14 - wh : 28;
+        ga.fillStyle = WHITE; ga.fillRect(wx - 6, wy - 6, ww + 12, wh + (door ? 6 : 12));
+        if (door) { ga.fillStyle = '#6B4128'; ga.fillRect(wx, wy, ww, wh); ga.fillStyle = '#4E2E1C'; ga.fillRect(wx + ww / 2 - 1, wy, 2, wh); ga.fillRect(wx + 6, wy + 8, ww / 2 - 10, wh - 16); ga.fillRect(wx + ww / 2 + 4, wy + 8, ww / 2 - 10, wh - 16); }
+        else { glass(ga, wx, wy, ww, wh); ga.fillStyle = WHITE; ga.fillRect(wx + ww / 2 - 1.5, wy, 3, wh); ga.fillRect(wx, wy + 22, ww, 3); }
+        if (!door && rnd() < 0.7) { lit(ge, wx, wy, ww, wh, rnd); ge.fillStyle = '#000'; ge.fillRect(wx + ww / 2 - 1.5, wy, 3, wh); }
+      }
+      return { a:a, e:e, GX:GX, MW:3.4 };
+    }
+    // Советские кремовые корпуса: ровная штукатурка, регулярные окна в белых рамах.
+    function sovietUpper(rnd) {
+      var NX = 12, NY = 6, CW = 48, CH = 64, a = cnv(CW * NX, CH * NY), e = cnv(CW * NX, CH * NY);
+      var ga = a.getContext('2d'), ge = e.getContext('2d');
+      noise(ga, a.width, a.height, '#E4D4B0', rnd, 0.06);
+      ge.fillStyle = '#000'; ge.fillRect(0, 0, e.width, e.height);
+      for (var y = 0; y < NY; y++) for (var x = 0; x < NX; x++) {
+        var cx = x * CW, cy = y * CH, ww = 26, wh = 34, wx = cx + 11, wy = cy + 14;
+        ga.fillStyle = '#FAF7F0'; ga.fillRect(wx - 3, wy - 3, ww + 6, wh + 6);
+        glass(ga, wx, wy, ww, wh, '#9DB3C5');
+        ga.fillStyle = '#FAF7F0'; ga.fillRect(wx + ww / 2 - 1, wy, 2, wh); ga.fillRect(wx, wy + 10, ww, 2);
+        ga.fillStyle = 'rgba(70,50,30,0.28)'; ga.fillRect(wx - 4, wy + wh + 3, ww + 8, 2);
+        if (rnd() < 0.5) { lit(ge, wx, wy, ww, wh, rnd); ge.fillStyle = '#000'; ge.fillRect(wx + ww / 2 - 1, wy, 2, wh); ge.fillRect(wx, wy + 10, ww, 2); }
+      }
+      return { a:a, e:e, NX:NX, NY:NY, MW:3.0 };
+    }
+    // Высокий корпус-сетка: светлые вертикальные рёбра и пояса, тёмные окна.
+    function finsUpper(rnd) {
+      var NX = 16, NY = 6, CW = 32, CH = 64, a = cnv(CW * NX, CH * NY), e = cnv(CW * NX, CH * NY);
+      var ga = a.getContext('2d'), ge = e.getContext('2d');
+      ge.fillStyle = '#000'; ge.fillRect(0, 0, e.width, e.height);
+      for (var y = 0; y < NY; y++) for (var x = 0; x < NX; x++) {
+        var cx = x * CW, cy = y * CH;
+        glass(ga, cx, cy, CW, CH, '#7F98AC', '#1F2B35');
+        ga.fillStyle = '#E3D4B4'; ga.fillRect(cx, cy + CH - 18, CW, 18);
+        ga.fillStyle = 'rgba(255,255,255,0.35)'; ga.fillRect(cx, cy + CH - 18, CW, 2);
+        ga.fillStyle = '#EADCBE'; ga.fillRect(cx, cy, 7, CH);
+        ga.fillStyle = 'rgba(60,45,30,0.35)'; ga.fillRect(cx + 7, cy, 2, CH - 18);
+        ga.fillStyle = '#D9DDE2'; ga.fillRect(cx + 19, cy, 1, CH - 18);
+        if (rnd() < 0.5) { lit(ge, cx + 9, cy, CW - 9, CH - 18, rnd); ge.fillStyle = '#000'; ge.fillRect(cx + 19, cy, 1, CH - 18); }
+      }
+      return { a:a, e:e, NX:NX, NY:NY, MW:1.5 };
+    }
+    // Главный корпус: песочный камень и ленточное остекление по каждому этажу.
+    function ribbonUpper(rnd) {
+      var NX = 24, NY = 4, CW = 24, CH = 64, a = cnv(CW * NX, CH * NY), e = cnv(CW * NX, CH * NY);
+      var ga = a.getContext('2d'), ge = e.getContext('2d');
+      ge.fillStyle = '#000'; ge.fillRect(0, 0, e.width, e.height);
+      noise(ga, a.width, a.height, '#E2CFA8', rnd, 0.06);
+      for (var y = 0; y < NY; y++) {
+        var cy = y * CH, run = 0, on = false;
+        ga.fillStyle = 'rgba(90,70,45,0.18)'; ga.fillRect(0, cy + 10, a.width, 1);
+        for (var x = 0; x < NX; x++) {
+          var cx = x * CW;
+          glass(ga, cx, cy + 24, CW, 38, '#93AAB8', '#22303A');
+          ga.fillStyle = '#E8D9B8'; ga.fillRect(cx, cy + 24, 4, 38); ga.fillStyle = 'rgba(60,45,30,0.3)'; ga.fillRect(cx + 4, cy + 24, 1, 38);
+          ga.fillStyle = 'rgba(255,255,255,0.4)'; ga.fillRect(cx, cy + 23, CW, 1);
+          if (run <= 0) { on = rnd() < 0.55; run = 3 + Math.floor(rnd() * 5); }
+          if (on) { lit(ge, cx + 5, cy + 24, CW - 5, 38, rnd); }
+          run--;
+        }
+      }
+      return { a:a, e:e, NX:NX, NY:NY, MW:1.5 };
+    }
+    function glassGround(rnd, frame) {
+      var GX = 8, CW = 64, CH = 128, a = cnv(CW * GX, CH), e = cnv(CW * GX, CH);
+      var ga = a.getContext('2d'), ge = e.getContext('2d');
+      ge.fillStyle = '#000'; ge.fillRect(0, 0, e.width, e.height);
+      for (var i = 0; i < GX; i++) {
+        var bx = i * CW;
+        glass(ga, bx, 0, CW, CH, '#8FA6B8', '#1E2B36');
+        ga.fillStyle = frame; ga.fillRect(bx, 0, 4, CH); ga.fillRect(bx, 0, CW, 8); ga.fillRect(bx, 40, CW, 3); ga.fillRect(bx, CH - 6, CW, 6);
+        ge.fillStyle = '#FFE9C4'; ge.globalAlpha = 0.85; ge.fillRect(bx + 4, 8, CW - 4, CH - 14); ge.globalAlpha = 1;
+        ge.fillStyle = '#000'; ge.fillRect(bx, 40, CW, 3);
+      }
+      return { a:a, e:e, GX:GX, MW:1.6 };
+    }
+    function stalinUpper(rnd) {
+      var NX = 12, NY = 8, CW = 40, CH = 64, a = cnv(CW * NX, CH * NY), e = cnv(CW * NX, CH * NY);
+      var ga = a.getContext('2d'), ge = e.getContext('2d');
+      noise(ga, a.width, a.height, '#E4D7BC', rnd, 0.06);
+      ge.fillStyle = '#000'; ge.fillRect(0, 0, e.width, e.height);
+      for (var y = 0; y < NY; y++) for (var x = 0; x < NX; x++) {
+        var cx = x * CW, cy = y * CH, wx = cx + 11, wy = cy + 14, ww = 18, wh = 36;
+        if (x % 3 === 0) { ga.fillStyle = 'rgba(255,255,255,0.28)'; ga.fillRect(cx, cy, 7, CH); ga.fillStyle = 'rgba(80,60,40,0.22)'; ga.fillRect(cx + 7, cy, 2, CH); }
+        ga.fillStyle = 'rgba(70,55,35,0.35)'; ga.fillRect(wx - 3, wy - 3, ww + 6, wh + 6);
+        ga.fillStyle = '#F4EEE2'; ga.fillRect(wx - 2, wy - 2, ww + 4, wh + 4);
+        glass(ga, wx, wy, ww, wh, '#7F95A8', '#1F2A33');
+        ga.fillStyle = '#F4EEE2'; ga.fillRect(wx + ww / 2 - 1, wy, 2, wh); ga.fillRect(wx, wy + 12, ww, 2);
+        ga.fillStyle = 'rgba(70,55,35,0.3)'; ga.fillRect(wx - 4, wy + wh + 3, ww + 8, 2);
+        if (y % 4 === 3) { ga.fillStyle = '#F1E8D6'; ga.fillRect(cx, cy + CH - 7, CW, 5); ga.fillStyle = 'rgba(70,55,35,0.35)'; ga.fillRect(cx, cy + CH - 2, CW, 2); }
+        if (rnd() < 0.45) { lit(ge, wx, wy, ww, wh, rnd); ge.fillStyle = '#000'; ge.fillRect(wx + ww / 2 - 1, wy, 2, wh); ge.fillRect(wx, wy + 12, ww, 2); }
+      }
+      return { a:a, e:e, NX:NX, NY:NY, MW:2.2 };
+    }
+    function stalinGround(rnd) {
+      var GX = 6, C = 128, a = cnv(C * GX, C), e = cnv(C * GX, C);
+      var ga = a.getContext('2d'), ge = e.getContext('2d');
+      noise(ga, a.width, a.height, '#A89A86', rnd, 0.1);
+      for (var yy = 16; yy < C; yy += 18) { ga.fillStyle = 'rgba(40,30,20,0.35)'; ga.fillRect(0, yy, a.width, 2); }
+      ge.fillStyle = '#000'; ge.fillRect(0, 0, e.width, e.height);
+      for (var i = 0; i < GX; i++) {
+        var bx = i * C, door = i % 3 === 1, ww = door ? 60 : 44, wh = door ? 96 : 70, wx = bx + (C - ww) / 2, wy = C - 10 - wh;
+        ga.fillStyle = '#E9DFCC'; ga.fillRect(wx - 6, wy - 6, ww + 12, wh + 6);
+        if (door) { ga.fillStyle = '#5A3B24'; ga.fillRect(wx, wy, ww, wh); ga.fillStyle = '#C9A56A'; ga.fillRect(wx + ww / 2 - 1, wy, 2, wh); }
+        else { glass(ga, wx, wy, ww, wh, '#8095A6', '#222C35'); ga.fillStyle = '#E9DFCC'; ga.fillRect(wx + ww / 2 - 1.5, wy, 3, wh); }
+        if (door || rnd() < 0.6) { lit(ge, wx, wy, ww, wh, rnd); }
+      }
+      return { a:a, e:e, GX:GX, MW:2.2 };
+    }
+    function roofTex(base, seams, rnd) {
+      var c = cnv(256, 256), g = c.getContext('2d');
+      noise(g, 256, 256, base, rnd, 0.1);
+      if (seams) { g.fillStyle = 'rgba(0,0,0,0.18)'; for (var q = 0; q < 256; q += 16) g.fillRect(q, 0, 2, 256); }
+      var t = tex(c, true); t.repeat.set(1 / 12, 1 / 12); return t;
+    }
+    function gradTex(radial) {
+      var c = cnv(128, 128), g = c.getContext('2d'), gr;
+      if (radial) { gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,190,110,0.95)'); gr.addColorStop(0.5, 'rgba(255,170,90,0.35)'); gr.addColorStop(1, 'rgba(255,160,80,0)'); }
+      else { gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, 'rgba(255,200,130,0)'); gr.addColorStop(0.6, 'rgba(255,190,120,0.22)'); gr.addColorStop(1, 'rgba(255,180,100,0.7)'); }
+      g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+      var t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; return t;
+    }
+    function balustradeTex() {
+      var c = cnv(128, 64), g = c.getContext('2d');
+      g.clearRect(0, 0, 128, 64);
+      g.fillStyle = WHITE; g.fillRect(0, 0, 128, 10); g.fillRect(0, 56, 128, 8);
+      for (var x = 4; x < 128; x += 16) {
+        g.beginPath(); g.moveTo(x + 3, 10); g.quadraticCurveTo(x - 1, 33, x + 3, 56); g.lineTo(x + 9, 56); g.quadraticCurveTo(x + 13, 33, x + 9, 10); g.closePath(); g.fill();
+      }
+      var t = tex(c, true); return t;
+    }
+    function dentilTex() {
+      var c = cnv(64, 32), g = c.getContext('2d');
+      g.fillStyle = WHITE; g.fillRect(0, 0, 64, 32);
+      g.fillStyle = 'rgba(70,50,30,0.35)'; for (var x = 0; x < 64; x += 8) g.fillRect(x + 5, 14, 3, 12);
+      g.fillStyle = 'rgba(70,50,30,0.25)'; g.fillRect(0, 10, 64, 2); g.fillRect(0, 28, 64, 2);
+      return tex(c, true);
+    }
+    function plazaTex() {
+      var c = cnv(256, 256), g = c.getContext('2d'), r = seeded(5);
+      noise(g, 256, 256, '#A9A39A', r, 0.12);
+      for (var y = 0; y < 256; y += 32) for (var x = 0; x < 256; x += 32) { var v = 150 + Math.floor(r() * 30); g.fillStyle = 'rgb(' + v + ',' + (v - 6) + ',' + (v - 12) + ')'; g.fillRect(x + 1, y + 1, 30, 30); }
+      g.fillStyle = '#8B4A3A'; g.fillRect(0, 126, 256, 6); g.fillRect(126, 0, 6, 256);
+      var t = tex(c, true); return t;
+    }
+    // Вывеска над главным входом: две эмблемы слева, название вуза золотыми буквами.
+    // Холст строится в пропорциях настоящего козырька, а шрифт подбирается так, чтобы обе строки влезли с полями.
+    function signTex(glow, aspect) {
+      var H = 256, W = Math.max(320, Math.min(2048, Math.round(H * (aspect || 4)))), c = cnv(W, H), g = c.getContext('2d');
+      if (glow) { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); }
+      else { noise(g, W, H, '#E3D1AE', seeded(8), 0.06); g.fillStyle = 'rgba(80,60,40,0.18)'; g.fillRect(0, 0, W, 5); g.fillRect(0, H - 6, W, 6); }
+      var R = 54, pad = 30;
+      function emblem(x, inner) {
+        g.beginPath(); g.arc(x, H / 2, R, 0, Math.PI * 2); g.fillStyle = glow ? '#3A2A10' : inner; g.fill();
+        g.lineWidth = 8; g.strokeStyle = glow ? '#FFD27A' : '#C9A54B'; g.stroke();
+        g.beginPath(); g.arc(x, H / 2, R * 0.45, 0, Math.PI * 2); g.fillStyle = glow ? '#FFD27A' : '#C9A54B'; g.fill();
+      }
+      var ex1 = pad + R, ex2 = W < 700 ? ex1 : ex1 + 2 * R + 18;
+      emblem(ex1, '#2F4F86'); if (ex2 !== ex1) emblem(ex2, '#B23A2E');
+      var x0 = ex2 + R + 28, x1 = W - pad, avail = x1 - x0;
+      // Пробуем раскладку в 2 и в 3 строки и берём ту, где буквы крупнее
+      var layouts = [['РОССИЙСКИЙ ЭКОНОМИЧЕСКИЙ', 'УНИВЕРСИТЕТ им. Г. В. ПЛЕХАНОВА'], ['РОССИЙСКИЙ', 'ЭКОНОМИЧЕСКИЙ', 'УНИВЕРСИТЕТ', 'им. Г. В. ПЛЕХАНОВА']];
+      function fit(lines) {
+        var fs = Math.floor((H - 2 * pad) / (lines.length * 1.25));
+        for (; fs > 12; fs--) {
+          g.font = 'bold ' + fs + 'px Georgia, "Times New Roman", serif';
+          if (lines.every(function (l) { return g.measureText(l).width <= avail; })) break;
+        }
+        return fs;
+      }
+      var best = layouts[0], fs = fit(best), fs3 = fit(layouts[1]);
+      if (fs3 > fs * 1.15) { best = layouts[1]; fs = fs3; }
+      g.font = 'bold ' + fs + 'px Georgia, "Times New Roman", serif';
+      g.fillStyle = glow ? '#FFD27A' : '#B8913A'; g.textBaseline = 'middle'; g.textAlign = 'center';
+      if (!glow) { g.shadowColor = 'rgba(60,40,10,0.45)'; g.shadowOffsetX = g.shadowOffsetY = Math.max(1, Math.round(fs / 28)); }
+      var cx = (x0 + x1) / 2, lh = fs * 1.22, y = H / 2 - lh * (best.length - 1) / 2;
+      best.forEach(function (l, i) { g.fillText(l, cx, y + i * lh); });
+      var t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = ANISO; return t;
+    }
+    var signCache = {};
+    function signFor(Wc, Hc) {
+      var key = (Wc / Hc).toFixed(1);
+      if (!signCache[key]) {
+        var m = std({ map:signTex(false, Wc / Hc), emissiveMap:signTex(true, Wc / Hc), emissive:0xffffff, emissiveIntensity:0, roughness:0.7, side:T.FrontSide });
+        emissives.push(m); signCache[key] = m;
+        if (theme === 'night') m.emissiveIntensity = 1.35;
+      }
+      return signCache[key];
+    }
+
+    // ===== Материалы =====
+    var rndTex = seeded(31), M = null;
+    function std(o) { if (o.side === undefined) o.side = T.DoubleSide; return new T.MeshStandardMaterial(o); }
+    function facadeMat(up, glossy) { var m = std({ map:tex(up.a, true), emissiveMap:tex(up.e, true), emissive:0xffffff, emissiveIntensity:0, roughness:glossy ? 0.35 : 0.88, metalness:glossy ? 0.2 : 0 }); emissives.push(m); return m; }
+    function buildMats() {
+      var S = {
+        nouveau: { up:nouveauUpper(rndTex), gd:nouveauGround(rndTex), fh:4.6 },
+        soviet:  { up:sovietUpper(rndTex), gd:null, fh:3.3 },
+        fins:    { up:finsUpper(rndTex), gd:glassGround(rndTex, '#3A3F46'), fh:3.6 },
+        main:    { up:ribbonUpper(rndTex), gd:glassGround(rndTex, '#4A2A22'), fh:3.6 },
+        stalin:  { up:stalinUpper(rndTex), gd:stalinGround(rndTex), fh:3.4 }
+      };
+      S.soviet.gd = S.soviet.up;
+      Object.keys(S).forEach(function (k) {
+        var st = S[k];
+        st.upper = facadeMat(st.up, k === 'main' || k === 'fins');
+        st.ground = k === 'soviet' ? st.upper : facadeMat(st.gd, true);
+        if (k === 'soviet') st.gd = { GX:st.up.NX, MW:st.up.MW };
+        st.trim = std({ color:k === 'nouveau' ? 0xF3EEE3 : (k === 'stalin' ? 0xEFE6D4 : 0xE6DAC2), roughness:0.85 });
+        st.roof = std({ map:k === 'nouveau' ? roofTex('#5F6B66', true, rndTex) : roofTex('#86857F', false, rndTex), roughness:0.92 });
+      });
+      // Золото шпилей и звезды МГУ
+      var gold = std({ color:0xD4A63A, metalness:0.85, roughness:0.28, emissive:0x7a5512, emissiveIntensity:0 });
+      emissives.push(gold);
+      S.gold = { up:{ MW:4, NX:1, NY:1 }, gd:{ MW:4, GX:1 }, fh:4, upper:gold, ground:gold, trim:gold, roof:gold };
+      var stone = std({ color:0xE3D1AE, roughness:0.85, side:T.FrontSide });
+      var lampHead = std({ color:0xF5EBD6, emissive:0xFFD9A0, emissiveIntensity:0, roughness:0.4 });
+      emissives.push(lampHead);
+      return {
+        S:S, stone:stone,
+        white: std({ color:0xF3EEE3, roughness:0.8 }),
+        column: std({ color:0x6B2E22, roughness:0.7 }),
+        planter: std({ color:0x8E3B2A, roughness:0.9 }),
+        trunk: std({ color:0x5B4632, roughness:1 }),
+        crown: std({ color:0x5E8A45, roughness:1, flatShading:true }),
+        crownI: std({ color:0xFFFFFF, roughness:1, flatShading:true }),
+        pole: std({ color:0x2E2F33, roughness:0.5, metalness:0.6 }),
+        lampHead: lampHead,
+        unit: std({ color:0x9A9EA6, roughness:0.5, metalness:0.35 }),
+        balustrade: std({ map:balustradeTex(), alphaTest:0.5, roughness:0.8 }),
+        dentil: std({ map:dentilTex(), roughness:0.85 }),
+        plaza: std({ map:plazaTex(), roughness:0.95, side:T.FrontSide }),
+        soffit: new T.MeshBasicMaterial({ color:0xFFE2B0 }),
+        glow: new T.MeshBasicMaterial({ map:gradTex(false), transparent:true, depthWrite:false, blending:T.AdditiveBlending, side:T.DoubleSide }),
+        pool: new T.MeshBasicMaterial({ map:gradTex(true), transparent:true, depthWrite:false, blending:T.AdditiveBlending })
+      };
+    }
+
+    // ===== Геометрия =====
+    var G = {};
+    function geoms() {
+      G.box = new T.BoxGeometry(1, 1, 1);
+      G.cyl = new T.CylinderGeometry(1, 1, 1, 14);
+      G.sph = new T.SphereGeometry(1, 12, 8);
+      G.crown = new T.IcosahedronGeometry(1, 1);
+      var tri = new T.Shape([new T.Vector2(-3.1, 0), new T.Vector2(3.1, 0), new T.Vector2(0, 1.5)]);
+      G.pediment = new T.ExtrudeGeometry(tri, { depth:2.4, bevelEnabled:false });
+    }
+    function toLocal(ll) { var m = maplibregl.MercatorCoordinate.fromLngLat(ll, 0); return [(m.x - origin.x) / s, (m.y - origin.y) / s]; }
+    function area(r) { var A = 0; for (var i = 0; i < r.length - 1; i++) A += r[i][0] * r[i + 1][1] - r[i + 1][0] * r[i][1]; return A / 2; }
+    function buf() { return { p:[], n:[], uv:[] }; }
+    function quad(B, a, b, h0, h1, nx, nz, u0, u1, v0, v1) {
+      B.p.push(a[0], h0, a[1], b[0], h0, b[1], b[0], h1, b[1], a[0], h0, a[1], b[0], h1, b[1], a[0], h1, a[1]);
+      for (var i = 0; i < 6; i++) B.n.push(nx, 0, nz);
+      B.uv.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
+    }
+    function hquad(B, a, b, bo, ao, y, up) {
+      if (up) B.p.push(a[0], y, a[1], b[0], y, b[1], bo[0], y, bo[1], a[0], y, a[1], bo[0], y, bo[1], ao[0], y, ao[1]);
+      else B.p.push(a[0], y, a[1], bo[0], y, bo[1], b[0], y, b[1], a[0], y, a[1], ao[0], y, ao[1], bo[0], y, bo[1]);
+      for (var i = 0; i < 6; i++) B.n.push(0, up ? 1 : -1, 0);
+      B.uv.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1);
+    }
+    function meshOf(B, mat, shadows) {
+      if (!B.p.length) return null;
+      var g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(B.p, 3));
+      g.setAttribute('normal', new T.Float32BufferAttribute(B.n, 3));
+      g.setAttribute('uv', new T.Float32BufferAttribute(B.uv, 2));
+      var m = new T.Mesh(g, mat); m.castShadow = !!shadows; m.receiveShadow = !!shadows; m.frustumCulled = false;
+      group.add(m); return m;
+    }
+    function mtx(x, y, z, rot, sx, sy, sz) {
+      var m = new T.Matrix4();
+      m.compose(new T.Vector3(x, y, z), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), rot), new T.Vector3(sx, sy, sz));
+      return m;
+    }
+    function inst(geo, mat, list, shadow) {
+      if (!list.length) return null;
+      var im = new T.InstancedMesh(geo, mat, list.length);
+      list.forEach(function (m, i) { im.setMatrixAt(i, m); });
+      im.instanceMatrix.needsUpdate = true; im.castShadow = !!shadow; im.receiveShadow = !!shadow; im.frustumCulled = false;
+      group.add(im); return im;
+    }
+    function edgesOf(r, sign) {
+      var out = [];
+      for (var i = 0; i < r.length - 1; i++) {
+        var a = r[i], b = r[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.sqrt(dx * dx + dz * dz);
+        if (L < 0.05) continue;
+        out.push({ a:a, b:b, L:L, tx:dx / L, tz:dz / L, nx:dz / L * sign, nz:-dx / L * sign, mx:(a[0] + b[0]) / 2, mz:(a[1] + b[1]) / 2 });
+      }
+      return out;
+    }
+
+    var KNOWN = null;
+    function known() {
+      if (KNOWN) return KNOWN;
+      KNOWN = {
+        main: toLocal([37.62765, 55.72758]),       // Стремянный пер., 36 — главный корпус
+        mainFront: toLocal([37.627727, 55.727203]), // выступ со входом и вывеской, со стороны переулка
+        s1: toLocal([37.62910, 55.72757]),          // Стремянный пер., 28 с1 — исторический корпус 1902–1904
+        s1Front: toLocal([37.628891, 55.7273195])   // его утопленная центральная часть с лоджией
+      };
+      return KNOWN;
+    }
+    function nearestEdge(E, pt, minL) {
+      var best = null, bd = 1e9;
+      E.forEach(function (e) { if (e.L < minL) return; var dx = e.mx - pt[0], dz = e.mz - pt[1], d = dx * dx + dz * dz; if (d < bd) { bd = d; best = e; } });
+      return best;
+    }
+    // Склеивает соседние рёбра, лежащие на одной прямой (контур в данных часто разбит на куски).
+    function mergeEdge(e, E) {
+      var i = E.indexOf(e), a = e.a, b = e.b, k;
+      for (k = i - 1; k >= 0 && E[k].nx * e.nx + E[k].nz * e.nz > 0.985 && E[k].b === a; k--) a = E[k].a;
+      for (k = i + 1; k < E.length && E[k].nx * e.nx + E[k].nz * e.nz > 0.985 && E[k].a === b; k++) b = E[k].b;
+      var dx = b[0] - a[0], dz = b[1] - a[1], L = Math.sqrt(dx * dx + dz * dz);
+      return { a:a, b:b, L:L, tx:dx / L, tz:dz / L, nx:e.nx, nz:e.nz, mx:(a[0] + b[0]) / 2, mz:(a[1] + b[1]) / 2 };
+    }
+    function plaqueMat(text) {
+      var c = cnv(256, 112), g = c.getContext('2d');
+      g.fillStyle = '#F3EEE3'; g.fillRect(0, 0, 256, 112);
+      g.strokeStyle = 'rgba(70,50,30,0.35)'; g.lineWidth = 6; g.strokeRect(8, 8, 240, 96);
+      g.fillStyle = '#7A6A52'; g.font = 'bold 64px Georgia, "Times New Roman", serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(text, 128, 60);
+      var t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = ANISO;
+      return std({ map:t, roughness:0.85, side:T.FrontSide });
+    }
+
+    function rebuild(feats) {
+      if (!ready) { pending = feats; return; }
+      while (group.children.length) { var c = group.children[group.children.length - 1]; group.remove(c); if (c.geometry && !c.isInstancedMesh) c.geometry.dispose(); }
+      nightOnly = [];
+      var bufs = {}, WASH = buf(), BAL = buf(), DEN = buf(), rnd = seeded(99), pools = [];
+      var L = { white:[], whiteCyl:[], column:[], planter:[], trunk:[], crown:[], pole:[], lamp:[], unit:[], sph:[], ped:[], stoneBox:[] };
+      function B(style, kind) { var k = style + '|' + kind; if (!bufs[k]) bufs[k] = { style:style, kind:kind, b:buf() }; return bufs[k].b; }
+
+      // Главный корпус: высокий и ближайший к адресу Стремянный, 36.
+      var info = feats.map(function (f) {
+        var rings = f.geometry.coordinates.map(function (r) { return r.map(toLocal); });
+        var o = rings[0], cx = 0, cz = 0; for (var i = 0; i < o.length - 1; i++) { cx += o[i][0]; cz += o[i][1]; }
+        cx /= Math.max(1, o.length - 1); cz /= Math.max(1, o.length - 1);
+        return { f:f, rings:rings, top:f.properties.h, base:f.properties.b || 0, d:Math.sqrt(cx * cx + cz * cz), cx:cx, cz:cz };
+      });
+      var K = known(), mainIdx = -1, s1Idx = -1, bm = 1e9, bs = 1e9, topIdx = -1;
+      info.forEach(function (b, i) {
+        if (uid !== 'msu') return;
+        var Ao = Math.abs(area(b.rings[0]));
+        b.gold = b.top > 60 && Ao < 350 && (b.top - b.base) > 6;
+        if (topIdx < 0 || b.top > info[topIdx].top) topIdx = i;
+      });
+      if (uid === 'reu') info.forEach(function (b, i) {
+        var dm = Math.hypot(b.cx - K.main[0], b.cz - K.main[1]), ds = Math.hypot(b.cx - K.s1[0], b.cz - K.s1[1]);
+        if (b.base < 0.5 && b.top >= 12 && dm < 45 && dm < bm) { bm = dm; mainIdx = i; }
+        if (b.base < 0.5 && ds < 40 && ds < bs) { bs = ds; s1Idx = i; }
+      });
+      if (uid === 'reu' && mainIdx < 0) { var best = 1e9; info.forEach(function (b, i) { if (b.top >= 22 && b.base < 0.5 && b.d < best) { best = b.d; mainIdx = i; } }); }
+
+      info.forEach(function (bi, idx) {
+        var rings = bi.rings, top = bi.top, base = bi.base;
+        if (idx === mainIdx) top = Math.max(top, 29.6);
+        var H = top - base;
+        if (H < 1) return;
+        var style = uid === 'msu' ? (bi.gold ? 'gold' : 'stalin') : (idx === mainIdx ? 'main' : (idx === s1Idx ? 'nouveau' : (top <= 17 ? 'nouveau' : (top < 26 ? 'soviet' : 'fins'))));
+        var st = M.S[style], groundFloor = base < 0.5;
+        var g0 = (groundFloor && style !== 'gold') ? (style === 'main' ? Math.min(5, H / 2) : Math.min(st.fh, H)) : 0;
+        var nUp = Math.max(1, Math.round((H - g0) / st.fh));
+        var outerEdges = null;
+        rings.forEach(function (r, ri) {
+          var A = area(r), sign = ri === 0 ? (A > 0 ? 1 : -1) : (A > 0 ? -1 : 1), acc = 0;
+          var E = edgesOf(r, sign); if (ri === 0) outerEdges = E;
+          E.forEach(function (e) {
+            var a = e.a, b = e.b, nx = e.nx, nz = e.nz;
+            if (g0 > 0) quad(B(style, 'ground'), a, b, base, base + g0, nx, nz, acc / st.gd.MW / st.gd.GX, (acc + e.L) / st.gd.MW / st.gd.GX, 0, style === 'soviet' ? 1 / st.up.NY : 1);
+            if (H - g0 > 0.3) quad(B(style, 'upper'), a, b, base + g0, top, nx, nz, acc / st.up.MW / st.up.NX, (acc + e.L) / st.up.MW / st.up.NX, 0, nUp / st.up.NY);
+            if (style === 'nouveau') {
+              var o1 = 0.25, o2 = 0.65;
+              quad(DEN, [a[0] + nx * o1, a[1] + nz * o1], [b[0] + nx * o1, b[1] + nz * o1], top - 1.5, top - 0.5, nx, nz, 0, e.L / 4, 0, 1);
+              quad(B(style, 'trim'), [a[0] + nx * o2, a[1] + nz * o2], [b[0] + nx * o2, b[1] + nz * o2], top - 0.5, top, nx, nz, 0, 0, 0, 0);
+              hquad(B(style, 'trim'), a, b, [b[0] + nx * o2, b[1] + nz * o2], [a[0] + nx * o2, a[1] + nz * o2], top, true);
+              hquad(B(style, 'trim'), a, b, [b[0] + nx * o2, b[1] + nz * o2], [a[0] + nx * o2, a[1] + nz * o2], top - 0.5, false);
+              if (ri === 0) quad(BAL, a, b, top, top + 1.0, nx, nz, 0, e.L / 2, 0, 1);
+              if (groundFloor) { var w = 0.1; quad(WASH, [a[0] + nx * w, a[1] + nz * w], [b[0] + nx * w, b[1] + nz * w], base, base + Math.min(H, 12), nx, nz, 0, 1, 0, 1); }
+            } else if (style !== 'gold') {
+              var o = style === 'soviet' ? 0.35 : (style === 'stalin' ? 0.55 : 0.2);
+              if (style === 'stalin' && groundFloor) { var w2 = 0.1; quad(WASH, [a[0] + nx * w2, a[1] + nz * w2], [b[0] + nx * w2, b[1] + nz * w2], base, base + Math.min(H, 45), nx, nz, 0, 1, 0, 1); }
+              quad(B(style, 'trim'), [a[0] + nx * o, a[1] + nz * o], [b[0] + nx * o, b[1] + nz * o], top - 0.6, top, nx, nz, 0, 0, 0, 0);
+              hquad(B(style, 'trim'), a, b, [b[0] + nx * o, b[1] + nz * o], [a[0] + nx * o, a[1] + nz * o], top, true);
+              hquad(B(style, 'trim'), a, b, [b[0] + nx * o, b[1] + nz * o], [a[0] + nx * o, a[1] + nz * o], top - 0.6, false);
+              quad(B(style, 'trim'), a, b, top, top + 0.9, nx, nz, 0, 0, 0, 0);
+            }
+            if (groundFloor && ri === 0 && e.L > 12 && pools.length < 20 && style !== 'main' && style !== 'gold') pools.push([e.mx + nx * 5, e.mz + nz * 5]);
+            acc += e.L;
+          });
+        });
+        // Крыша
+        var outer = rings[0];
+        var shape = new T.Shape(outer.map(function (p) { return new T.Vector2(p[0], -p[1]); }));
+        for (var h = 1; h < rings.length; h++) shape.holes.push(new T.Path(rings[h].map(function (p) { return new T.Vector2(p[0], -p[1]); })));
+        var rg = new T.ShapeGeometry(shape); rg.rotateX(-Math.PI / 2); rg.translate(0, top + 0.02, 0);
+        var rm = new T.Mesh(rg, st.roof); rm.receiveShadow = true; rm.frustumCulled = false; group.add(rm);
+        if (!outerEdges || !outerEdges.length) return;
+        var longest = outerEdges.reduce(function (p, e) { return e.L > p.L ? e : p; }, outerEdges[0]);
+        var rot = function (e) { return Math.atan2(e.nx, e.nz); };
+
+        if (style === 'nouveau') {
+          // Белые угловые пилоны с навершиями
+          var piers = 0;
+          for (var i = 0; i < outerEdges.length && piers < 10; i++) {
+            var e1 = outerEdges[i], e0 = outerEdges[(i - 1 + outerEdges.length) % outerEdges.length];
+            if (e1.L < 5 || e0.L < 5) continue;
+            var turn = Math.abs(e0.nx * e1.nz - e0.nz * e1.nx);
+            if (turn < 0.5) continue;
+            var vx = (e0.nx + e1.nx), vz = (e0.nz + e1.nz), vl = Math.sqrt(vx * vx + vz * vz) || 1;
+            var px = e1.a[0] + vx / vl * 0.35, pz = e1.a[1] + vz / vl * 0.35;
+            L.white.push(mtx(px, (top + 1.6) / 2, pz, rot(e1), 1.7, top + 1.6, 1.7));
+            L.white.push(mtx(px, top + 1.9, pz, rot(e1), 1.1, 0.6, 1.1));
+            L.sph.push(mtx(px, top + 2.6, pz, 0, 0.45, 0.6, 0.45));
+            piers++;
+          }
+          // Портик с колоннами и фронтоном на главном фасаде
+          var front = idx === s1Idx ? (nearestEdge(outerEdges, K.s1Front, 4) || longest) : longest;
+          if (groundFloor && front.L > (idx === s1Idx ? 4 : 10)) {
+            var e = front, r0 = rot(e);
+            var cols = [];
+            [-2.3, 2.3].forEach(function (off) { cols.push(mtx(e.mx + e.tx * off + e.nx * 1.9, 2.15, e.mz + e.tz * off + e.nz * 1.9, 0, 0.32, 4.3, 0.32)); });
+            L.whiteCyl = L.whiteCyl.concat(cols);
+            L.white.push(mtx(e.mx + e.nx * 1.2, 4.55, e.mz + e.nz * 1.2, r0, 6.2, 0.5, 2.4));
+            L.ped.push(mtx(e.mx, 4.8, e.mz, r0, 1, 1, 1));
+            // Лоджия с колоннами на втором этаже
+            if (H > 9) {
+              var c0 = g0 + 0.6, c1 = Math.min(top - 1.6, g0 + st.fh * 2);
+              (idx === s1Idx ? [-0.36 * e.L, -0.12 * e.L, 0.12 * e.L, 0.36 * e.L] : [-4.5, -1.5, 1.5, 4.5]).forEach(function (off) {
+                if (Math.abs(off) + 0.5 > e.L / 2) return;
+                L.whiteCyl.push(mtx(e.mx + e.tx * off + e.nx * 0.45, (c0 + c1) / 2, e.mz + e.tz * off + e.nz * 0.45, 0, 0.34, c1 - c0, 0.34));
+              });
+              L.white.push(mtx(e.mx + e.nx * 0.5, c1 + 0.25, e.mz + e.nz * 0.5, r0, Math.min(11, e.L - 1), 0.5, 1.0));
+            }
+            if (idx === s1Idx) {
+              // Таблички с датами постройки, как на фасаде: 1902 и 1904
+              [['1902', -1], ['1904', 1]].forEach(function (pq) {
+                var off = pq[1] * (e.L / 2 + 2.2);
+                var pl = new T.Mesh(G.box, [M.white, M.white, M.white, M.white, plaqueMat(pq[0]), M.white]);
+                pl.position.set(e.mx + e.tx * off + e.nx * 0.25, top - 2.1, e.mz + e.tz * off + e.nz * 0.25);
+                pl.rotation.y = r0; pl.scale.set(2.4, 1.05, 0.3); pl.castShadow = true; pl.frustumCulled = false; group.add(pl);
+              });
+            }
+            pools.push([e.mx + e.nx * 6, e.mz + e.nz * 6]);
+          }
+        }
+
+        if (style === 'main') {
+          // Канопи-вывеска над главным входом: сторона, ближайшая к адресу.
+          var ce0 = nearestEdge(outerEdges, K.mainFront, 8) || longest, ce = mergeEdge(ce0, outerEdges);
+          var Wc = Math.min(ce.L, 30), D = 4.5, y0 = g0 + 0.2, Hc = 6.5, r1 = rot(ce);
+          outerEdges.forEach(function (e) {
+            if (e === ce0 || (e.a[0] >= Math.min(ce.a[0], ce.b[0]) - 0.1 && e.a[0] <= Math.max(ce.a[0], ce.b[0]) + 0.1 && Math.abs((e.a[0] - ce.a[0]) * ce.nx + (e.a[1] - ce.a[1]) * ce.nz) < 0.5) || e.nz < 0.55 || e.L < 8) return;
+            var nCol = Math.floor(e.L / 6);
+            for (var q = 1; q < nCol; q++) {
+              var t2 = -e.L / 2 + q * e.L / nCol;
+              L.column.push(mtx(e.mx + e.tx * t2 + e.nx * 0.55, g0 / 2, e.mz + e.tz * t2 + e.nz * 0.55, rot(e), 0.75, g0, 0.75));
+            }
+          });
+          var cxp = ce.mx + ce.nx * (D / 2), czp = ce.mz + ce.nz * (D / 2);
+          var box = new T.Mesh(G.box, [M.stone, M.stone, M.stone, M.stone, signFor(Wc, Hc), M.stone]);
+          box.position.set(cxp, y0 + Hc / 2, czp); box.rotation.y = r1; box.scale.set(Wc, Hc, D);
+          box.castShadow = true; box.receiveShadow = true; box.frustumCulled = false; group.add(box);
+          var sof = new T.Mesh(new T.PlaneGeometry(Wc - 1, D - 1), M.soffit);
+          sof.rotation.set(Math.PI / 2, 0, 0); var hold = new T.Group(); hold.add(sof);
+          hold.position.set(cxp, y0 - 0.02, czp); hold.rotation.y = r1; hold.children[0].frustumCulled = false; group.add(hold); nightOnly.push(hold);
+          // Тёмно-красные квадратные колонны под вывеской
+          var nC = Math.max(2, Math.round(Wc / 6.5));
+          for (var k = 0; k < nC; k++) {
+            var off2 = -Wc / 2 + 1.5 + k * (Wc - 3) / (nC - 1);
+            L.column.push(mtx(ce.mx + ce.tx * off2 + ce.nx * (D - 0.8), y0 / 2, ce.mz + ce.tz * off2 + ce.nz * (D - 0.8), r1, 0.9, y0, 0.9));
+          }
+          // Площадь с гранитной плиткой, клумбами, деревьями и фонарями
+          var PW = Math.max(36, Math.min(ce.L * 1.8, 60)), PD = 24, pcx = ce.mx + ce.nx * (D + PD / 2), pcz = ce.mz + ce.nz * (D + PD / 2);
+          var pg = new T.PlaneGeometry(PW, PD + D); pg.rotateX(-Math.PI / 2);
+          var pt = M.plaza.map; pt.repeat.set(PW / 8, (PD + D) / 8);
+          var pm = new T.Mesh(pg, M.plaza); pm.position.set(ce.mx + ce.nx * ((PD + D) / 2), 0.07, ce.mz + ce.nz * ((PD + D) / 2)); pm.rotation.y = r1; pm.receiveShadow = true; pm.frustumCulled = false; group.add(pm);
+          [-0.38, -0.13, 0.13, 0.38].forEach(function (u, i2) {
+            [0.35, 0.8].forEach(function (v) {
+              var x = ce.mx + ce.tx * u * PW + ce.nx * (D + v * PD), z = ce.mz + ce.tz * u * PW + ce.nz * (D + v * PD);
+              L.planter.push(mtx(x, 0.45, z, r1, 3.2, 0.9, 3.2));
+              if ((i2 + (v > 0.5 ? 1 : 0)) % 2 === 0) {
+                var sc2 = 0.8 + rnd() * 0.4;
+                L.trunk.push(mtx(x, 1.9, z, 0, 0.16, 2.2, 0.16));
+                L.crown.push(mtx(x, 3.9 * sc2 + 0.4, z, rnd() * 3, 1.8 * sc2, 2.1 * sc2, 1.8 * sc2));
+              }
+            });
+          });
+          [-0.5, -0.25, 0, 0.25, 0.5].forEach(function (u) {
+            var x = ce.mx + ce.tx * u * PW + ce.nx * (D + PD * 0.98), z = ce.mz + ce.tz * u * PW + ce.nz * (D + PD * 0.98);
+            L.pole.push(mtx(x, 2.4, z, 0, 0.09, 4.8, 0.09));
+            L.lamp.push(mtx(x, 4.95, z, 0, 0.28, 0.35, 0.28));
+            pools.push([x, z]);
+          });
+          pools.push([ce.mx + ce.nx * (D + 2), ce.mz + ce.nz * (D + 2)]);
+        }
+
+        // Техника на крышах больших корпусов
+        var Ar = Math.abs(area(outer));
+        if (Ar > 400 && H > 8 && style !== 'nouveau' && style !== 'stalin' && style !== 'gold') {
+          var x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+          outer.forEach(function (p) { x0 = Math.min(x0, p[0]); z0 = Math.min(z0, p[1]); x1 = Math.max(x1, p[0]); z1 = Math.max(z1, p[1]); });
+          var placed = 0;
+          for (var t = 0; t < 30 && placed < Math.min(4, Math.round(Ar / 500)); t++) {
+            var qx = x0 + rnd() * (x1 - x0), qz = z0 + rnd() * (z1 - z0);
+            if (!inRing([qx, qz], outer)) continue;
+            var bw = 2 + rnd() * 2.5, bd = 1.5 + rnd() * 2, bh = 1.2 + rnd() * 1.4;
+            L.unit.push(mtx(qx, top + bh / 2, qz, rnd() * 3, bw, bh, bd)); placed++;
+          }
+        }
+      });
+
+      Object.keys(bufs).forEach(function (k) { var e = bufs[k], st = M.S[e.style]; meshOf(e.b, st[e.kind], true); });
+      if (uid === 'msu' && topIdx >= 0) {
+        var tb = info[topIdx], sh = new T.Shape();
+        for (var si = 0; si < 10; si++) { var rr = si % 2 ? 1.9 : 4.5, aa = Math.PI / 2 + si * Math.PI / 5; if (si === 0) sh.moveTo(Math.cos(aa) * rr, Math.sin(aa) * rr); else sh.lineTo(Math.cos(aa) * rr, Math.sin(aa) * rr); }
+        var sg = new T.ExtrudeGeometry(sh, { depth:0.8, bevelEnabled:false }); sg.translate(0, 0, -0.4);
+        var star = new T.Mesh(sg, M.S.gold.upper); star.position.set(tb.cx, tb.top + 9, tb.cz); star.castShadow = true; star.frustumCulled = false; group.add(star);
+        var ring = new T.Mesh(new T.TorusGeometry(5.8, 0.35, 8, 48), M.S.gold.upper); ring.position.set(tb.cx, tb.top + 9, tb.cz); ring.frustumCulled = false; group.add(ring);
+        var needle = new T.Mesh(new T.CylinderGeometry(0.25, 0.6, 3.5, 10), M.S.gold.upper); needle.position.set(tb.cx, tb.top + 1.75, tb.cz); needle.frustumCulled = false; group.add(needle);
+      }
+      meshOf(DEN, M.dentil, true);
+      meshOf(BAL, M.balustrade, true);
+      inst(G.box, M.white, L.white, true);
+      inst(G.cyl, M.white, L.whiteCyl, true);
+      inst(G.sph, M.white, L.sph, true);
+      inst(G.pediment, M.white, L.ped, true);
+      inst(G.box, M.column, L.column, true);
+      inst(G.box, M.planter, L.planter, true);
+      inst(G.cyl, M.trunk, L.trunk, true);
+      inst(G.crown, M.crown, L.crown, true);
+      inst(G.cyl, M.pole, L.pole, true);
+      inst(G.sph, M.lampHead, L.lamp, false);
+      inst(G.box, M.unit, L.unit, true);
+      var wm = meshOf(WASH, M.glow, false); if (wm) { wm.renderOrder = 2; nightOnly.push(wm); }
+      if (pools.length) {
+        var PB = buf(), R = 6;
+        pools.forEach(function (p) {
+          var x = p[0], z = p[1], y = 0.12;
+          PB.p.push(x - R, y, z - R, x + R, y, z - R, x + R, y, z + R, x - R, y, z - R, x + R, y, z + R, x - R, y, z + R);
+          for (var i = 0; i < 6; i++) PB.n.push(0, 1, 0);
+          PB.uv.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1);
+        });
+        var pm2 = meshOf(PB, M.pool, false); if (pm2) { pm2.renderOrder = 1; nightOnly.push(pm2); }
+      }
+      setTheme(theme);
+      renderer.shadowMap.needsUpdate = true;
+      if (mapRef) mapRef.triggerRepaint();
+    }
+
+    function setTrees(list) {
+      if (!ready) { pendingTrees = list; return; }
+      while (treeGroup.children.length) { var c = treeGroup.children[treeGroup.children.length - 1]; treeGroup.remove(c); if (c.dispose) c.dispose(); }
+      if (list && list.length) {
+        var trunk = new T.InstancedMesh(G.cyl, M.trunk, list.length), crown = new T.InstancedMesh(G.crown, M.crownI, list.length), col = new T.Color();
+        var greens = [0x4F7F3A, 0x5E8A45, 0x6B9550, 0x3F6E33, 0x7FA35A, 0x557B3E];
+        list.forEach(function (t, i) {
+          var p = toLocal([t[0], t[1]]), sc = t[2], hTr = 2.4 * sc;
+          trunk.setMatrixAt(i, mtx(p[0], hTr / 2, p[1], 0, 0.18 * sc, hTr, 0.18 * sc));
+          crown.setMatrixAt(i, mtx(p[0], hTr + 2.2 * sc, p[1], t[3] * 6.28, 2.3 * sc, 2.8 * sc, 2.3 * sc));
+          crown.setColorAt(i, col.setHex(greens[Math.floor(t[3] * greens.length) % greens.length]));
+        });
+        [trunk, crown].forEach(function (im) { im.instanceMatrix.needsUpdate = true; im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; treeGroup.add(im); });
+        if (crown.instanceColor) crown.instanceColor.needsUpdate = true;
+      }
+      renderer.shadowMap.needsUpdate = true;
+      if (mapRef) mapRef.triggerRepaint();
+    }
+
+    function setTheme(name) {
+      theme = name;
+      var night = name === 'night';
+      hemi.color.set(night ? 0x3a4a86 : 0xdfeaff); hemi.groundColor.set(night ? 0x0b0b16 : 0xb39e7e); hemi.intensity = night ? 0.34 : 0.7;
+      sun.color.set(night ? 0xa9bcff : 0xfff0d8); sun.intensity = night ? 0.22 : 1.3;
+      emissives.forEach(function (m) { m.emissiveIntensity = night ? 1.35 : 0; });
+      shadowMat.opacity = night ? 0.12 : 0.3;
+      nightOnly.forEach(function (m) { m.visible = night; });
+      if (mapRef) mapRef.triggerRepaint();
+    }
+
+    var layer = {
+      id:'campus-3d-' + uid, type:'custom', renderingMode:'3d',
+      onAdd: function (m, gl) {
+        mapRef = m;
+        renderer = new T.WebGLRenderer({ canvas:m.getCanvas(), context:gl, antialias:true });
+        renderer.autoClear = false;
+        renderer.setPixelRatio(1);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = T.PCFShadowMap;
+        renderer.shadowMap.autoUpdate = false;
+        renderer.outputEncoding = T.sRGBEncoding;
+        ANISO = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+        M = buildMats(); geoms();
+        ready = true;
+        if (pending) { var p = pending; pending = null; rebuild(p); }
+        if (pendingTrees) { var pt = pendingTrees; pendingTrees = null; setTrees(pt); }
+        setTheme(theme);
+      },
+      render: function (gl, matrix) {
+        var w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+        if (w !== lw || h !== lh) { lw = w; lh = h; renderer.setSize(w, h, false); renderer.shadowMap.needsUpdate = true; }
+        var arr = (matrix && matrix.defaultProjectionData) ? matrix.defaultProjectionData.mainMatrix : matrix;
+        var mm = new T.Matrix4().fromArray(arr);
+        var l = new T.Matrix4().makeTranslation(origin.x, origin.y, origin.z)
+          .scale(new T.Vector3(s, -s, s))
+          .multiply(new T.Matrix4().makeRotationAxis(new T.Vector3(1, 0, 0), Math.PI / 2));
+        camera.projectionMatrix = mm.multiply(l);
+        renderer.resetState();
+        renderer.render(scene, camera);
+      }
+    };
+    return { layer:layer, rebuild:rebuild, setTheme:setTheme, setTrees:setTrees };
+  }
+
+  // ---------- Номера зданий для разметки корпусов ----------
+  var numsOn = false, numMarkers = [];
+  function renderNums() {
+    numMarkers.forEach(function (m) { m.remove(); }); numMarkers = [];
+    if (!numsOn || !ST[cur].feats) return;
+    var list = ST[cur].feats.slice().sort(function (a, b) {
+      var dy = b.properties.cy - a.properties.cy;
+      return Math.abs(dy) > 0.00008 ? dy : a.properties.cx - b.properties.cx;
+    });
+    list.forEach(function (f, i) {
+      var el = document.createElement('div'); el.className = 'num';
+      el.innerHTML = '№' + (i + 1) + '<small>' + Math.round(f.properties.rh) + ' м</small>';
+      numMarkers.push(new maplibregl.Marker({ element:el, anchor:'bottom' }).setLngLat([f.properties.cx, f.properties.cy]).addTo(map));
+    });
+  }
+
+  function findCampus(uid) {
+    var U = UNIS[uid], C0 = U.center, st = ST[uid];
+    if (!map.getSource('campus-' + uid)) return;
+    var pieces = [];
+    map.querySourceFeatures('omt', { sourceLayer:'landuse' }).forEach(function (f) {
+      var cls = f.properties && f.properties['class'];
+      if (cls !== 'university' && cls !== 'college') return;
+      polysOf(f.geometry).forEach(function (p) {
+        var c = centroid(p[0]);
+        if (distM(c, C0) < 2500) pieces.push({ poly:p, box:bbox(p) });
+      });
+    });
+    var campus = pieces.filter(function (pc) { return inPoly(C0, pc.poly); });
+    if (!campus.length && pieces.length) {
+      var best = null, bd = 1e9;
+      pieces.forEach(function (pc) { var d = distM(centroid(pc.poly[0]), C0); if (d < bd) { bd = d; best = pc; } });
+      if (best && bd < 250) campus = [best];
+    }
+    var eps = 0.00003, added = true;
+    while (added) {
+      added = false;
+      pieces.forEach(function (pc) {
+        if (campus.indexOf(pc) !== -1) return;
+        if (campus.some(function (cp) { return touch(cp.box, pc.box, eps); })) { campus.push(pc); added = true; }
+      });
+    }
+    var seen = {}, feats = [];
+    map.querySourceFeatures('omt', { sourceLayer:'building' }).forEach(function (f) {
+      var pr = f.properties || {};
+      if (pr.hide_3d === true || pr.hide_3d === 'true') return;
+      polysOf(f.geometry).forEach(function (p) {
+        var c = centroid(p[0]), d = distM(c, C0);
+        if (d > U.radius) return;
+        if (campus.length ? !campus.some(function (cp) { return inPoly(c, cp.poly); }) : d > U.radius / 2) return;
+        var h = pr.render_height || 10;
+        var key = c[0].toFixed(5) + ',' + c[1].toFixed(5) + ',' + h + ',' + (pr.render_min_height || 0);
+        if (seen[key]) return; seen[key] = true;
+        var grown = p.map(function (r) { return grow(r, c, 1.012); });
+        feats.push({ type:'Feature', properties:{ h: h + 0.6, b: pr.render_min_height || 0, c: pr.colour || null, cx: c[0], cy: c[1], rh: h }, geometry:{ type:'Polygon', coordinates:grown } });
+      });
+    });
+    if (feats.length !== st.count) {
+      st.count = feats.length;
+      st.feats = feats;
+      map.getSource('campus-' + uid).setData({ type:'FeatureCollection', features:feats });
+      if (st.c3) { try { st.c3.rebuild(feats); } catch (err) { var dg = document.getElementById('diag'); if (dg) dg.textContent = '3D-движок: ошибка сборки корпусов — ' + (err && err.message ? err.message : err); } }
+      if (uid === cur) { updateChip(); renderNums(); }
+    }
+  }
+  function findAll() { Object.keys(UNIS).forEach(function (u) { findCampus(u); findTrees(u); }); }
+
+  function seededFrom(key) { var x = 0; for (var i = 0; i < key.length; i++) x = (x * 31 + key.charCodeAt(i)) % 2147483647; return function () { x = (x * 16807) % 2147483647; return x / 2147483647; }; }
+  function findTrees(uid) {
+    var U = UNIS[uid], C0 = U.center, st = ST[uid], R = U.radius + 200, out = [], seen = {};
+    var blds = (st.feats || []).map(function (f) { return { poly:f.geometry.coordinates, box:bbox(f.geometry.coordinates) }; });
+    function sample(p, perM2) {
+      var bb = bbox(p), c = centroid(p[0]);
+      if (distM(c, C0) > R + 400) return;
+      var wM = (bb[2] - bb[0]) * 111320 * Math.cos(C0[1] * Math.PI / 180), hM = (bb[3] - bb[1]) * 110540;
+      var n = Math.min(450, Math.round(wM * hM * perM2)), rnd = seededFrom(bb.map(function (v) { return v.toFixed(5); }).join(','));
+      for (var i = 0; i < n * 2 && out.length < 2200; i++) {
+        var pt = [bb[0] + rnd() * (bb[2] - bb[0]), bb[1] + rnd() * (bb[3] - bb[1])], sc = 0.75 + rnd() * 0.6, hue = rnd();
+        if (distM(pt, C0) > R || !inPoly(pt, p)) continue;
+        var key = pt[0].toFixed(5) + ',' + pt[1].toFixed(5);
+        if (seen[key]) continue;
+        if (blds.some(function (b) { return pt[0] >= b.box[0] && pt[0] <= b.box[2] && pt[1] >= b.box[1] && pt[1] <= b.box[3] && inPoly(pt, b.poly); })) continue;
+        seen[key] = true; out.push([pt[0], pt[1], sc, hue]);
+      }
+    }
+    map.querySourceFeatures('omt', { sourceLayer:'landcover' }).forEach(function (f) {
+      var cls = f.properties && f.properties['class'];
+      if (cls !== 'wood' && cls !== 'grass') return;
+      polysOf(f.geometry).forEach(function (p) { sample(p, cls === 'wood' ? 1 / 70 : 1 / 320); });
+    });
+    map.querySourceFeatures('omt', { sourceLayer:'park' }).forEach(function (f) {
+      polysOf(f.geometry).forEach(function (p) { sample(p, 1 / 160); });
+    });
+    if (out.length !== st.treeCount) {
+      st.treeCount = out.length; st.trees = out;
+      if (st.c3) st.c3.setTrees(out);
+    }
+  }
+
+  map.on('load', function () {
+    map.setLight({ anchor:'viewport', color:'#ffffff', intensity:THEMES.day.light, position:[1.4, 200, 50] });
+    var imgs = themeImages(THEMES.day);
+    Object.keys(imgs).forEach(function (k) { map.addImage(k, imgs[k], { pixelRatio:4 }); });
+    Object.keys(UNIS).forEach(function (u) {
+      map.addSource('campus-' + u, { type:'geojson', data:{ type:'FeatureCollection', features:[] } });
+      map.addLayer({ id:'campus-buildings-' + u, type:'fill-extrusion', source:'campus-' + u,
+        paint:{ 'fill-extrusion-color':'#F2994A', 'fill-extrusion-height':['get','h'], 'fill-extrusion-base':['get','b'], 'fill-extrusion-opacity':1 } }, 'metro-labels');
+      map.addLayer({ id:'campus-roofs-' + u, type:'fill-extrusion', source:'campus-' + u,
+        paint:{ 'fill-extrusion-color': THEMES.day.campusRoof, 'fill-extrusion-base':['get','h'], 'fill-extrusion-height':['+',['get','h'],0.5], 'fill-extrusion-vertical-gradient':false } }, 'metro-labels');
+    });
+    setWindows(true);
+    setSky(THEMES.day);
+    findAll();
+    function diag(t) { var d = document.getElementById('diag'); if (d) d.textContent = '3D-движок: ' + t; }
+    window.addEventListener('error', function (ev) { diag('ошибка — ' + (ev && ev.message ? ev.message : 'неизвестно')); });
+    loadThree(function (ok) {
+      if (!ok) { diag('не загрузился ни с одного сервера (видна упрощённая версия)'); return; }
+      diag('загружен, строю корпуса…');
+      try {
+        Object.keys(UNIS).forEach(function (u) {
+          var c3 = initCampus3D(u);
+          map.addLayer(c3.layer, 'metro-labels');
+          ST[u].c3 = c3;
+          map.setLayoutProperty('campus-buildings-' + u, 'visibility', 'none');
+          map.setLayoutProperty('campus-roofs-' + u, 'visibility', 'none');
+          if (ST[u].feats) c3.rebuild(ST[u].feats);
+          if (ST[u].trees) c3.setTrees(ST[u].trees);
+          c3.setTheme(currentTheme);
+        });
+        updateChip();
+        diag('работает (three.js ' + (THREE.REVISION || '?') + ')');
+      } catch (err) {
+        diag('ошибка при запуске — ' + (err && err.message ? err.message : err));
+        Object.keys(UNIS).forEach(function (u) {
+          ST[u].c3 = null;
+          if (map.getLayer('campus-3d-' + u)) map.removeLayer('campus-3d-' + u);
+          map.setLayoutProperty('campus-buildings-' + u, 'visibility', 'visible');
+          map.setLayoutProperty('campus-roofs-' + u, 'visibility', 'visible');
+        });
+        if (window.console) console.error(err);
+      }
+    });
+  });
+  map.on('idle', function () { if (map.getSource('campus-reu')) findAll(); });
+
+  // ---------- Переключение вуза ----------
+  function selectUni(u) {
+    cur = u;
+    Object.keys(UNIS).forEach(function (k) { setOn('u-' + k, k === u); });
+    document.getElementById('uniTitle').textContent = UNIS[u].title;
+    document.getElementById('uniSub').textContent = UNIS[u].sub;
+    updateChip();
+    stopSpin(); pickView('v-overview');
+    var v = views['v-overview'];
+    map.flyTo({ center:UNIS[u].center, zoom:v.zoom + UNIS[u].dz, pitch:v.pitch, bearing:v.bearing, duration:3500, essential:true });
+  }
+  Object.keys(UNIS).forEach(function (u) { document.getElementById('u-' + u).addEventListener('click', function () { selectUni(u); }); });
+  if (START !== 'reu') { Object.keys(UNIS).forEach(function (k) { document.getElementById('u-' + k).classList.toggle('on', k === START); }); document.getElementById('uniTitle').textContent = UNIS[START].title; document.getElementById('uniSub').textContent = UNIS[START].sub; }
+
+  // ---------- Ракурсы ----------
+  var spinning = false;
+  function stopSpin() { spinning = false; setOn('v-orbit', false); }
+  function spin() {
+    if (!spinning) return;
+    map.rotateTo((map.getBearing() + 60) % 360, { duration:6000, easing:function (t) { return t; } });
+  }
+  map.on('rotateend', function () { if (spinning) spin(); });
+  ['mousedown', 'touchstart', 'wheel'].forEach(function (ev) { map.getCanvas().addEventListener(ev, stopSpin, { passive:true }); });
+
+  var views = {
+    'v-overview': { zoom:16.4, pitch:58, bearing:-25 },
+    'v-close':    { zoom:17.8, pitch:72, bearing:20 },
+    'v-top':      { zoom:16.6, pitch:0, bearing:0 },
+    'v-north':    { zoom:17.1, pitch:68, bearing:180 },
+    'v-east':     { zoom:17.1, pitch:68, bearing:270 },
+    'v-south':    { zoom:17.1, pitch:68, bearing:0 },
+    'v-west':     { zoom:17.1, pitch:68, bearing:90 },
+    'v-moscow':   { zoom:12.2, pitch:45, bearing:-15 }
+  };
+  var viewIds = Object.keys(views).concat(['v-orbit']);
+  function setOn(id, on) { var el = document.getElementById(id); if (el) el.classList.toggle('on', on); }
+  function pickView(id) { viewIds.forEach(function (v) { setOn(v, v === id); }); }
+
+  Object.keys(views).forEach(function (id) {
+    document.getElementById(id).addEventListener('click', function () {
+      stopSpin(); pickView(id);
+      var v = views[id];
+      map.flyTo({ center:UNIS[cur].center, zoom:v.zoom + (id === 'v-moscow' ? 0 : UNIS[cur].dz), pitch:v.pitch, bearing:v.bearing, duration:2200, essential:true });
+    });
+  });
+  document.getElementById('v-orbit').addEventListener('click', function () {
+    pickView('v-orbit');
+    spinning = true;
+    map.flyTo({ center:UNIS[cur].center, zoom:16.9 + UNIS[cur].dz, pitch:65, duration:1500, essential:true });
+    map.once('moveend', spin);
+  });
+
+  // ---------- Окна и небо ----------
+  function setWindows(on) {
+    windowsOn = on;
+    setOn('t-windows', on);
+    if (map.getLayer('buildings')) map.setPaintProperty('buildings', 'fill-extrusion-pattern', on ? 'win-base' : null);
+    if (map.getLayer('campus-buildings')) map.setPaintProperty('campus-buildings', 'fill-extrusion-pattern', on ? 'win-campus' : null);
+  }
+  function setSky(t) {
+    if (typeof map.setSky !== 'function') return;
+    try { map.setSky({ 'sky-color':t.sky, 'horizon-color':t.horizon, 'fog-color':t.fog, 'sky-horizon-blend':0.6, 'horizon-fog-blend':0.6, 'fog-ground-blend':0.35 }); } catch (e) {}
+  }
+  document.getElementById('t-windows').addEventListener('click', function () { setWindows(!windowsOn); });
+
+  // ---------- День / ночь ----------
+  function applyTheme(name) {
+    var t = THEMES[name];
+    var imgs = themeImages(t);
+    Object.keys(imgs).forEach(function (k) { if (map.hasImage(k)) map.updateImage(k, imgs[k]); });
+    document.body.classList.toggle('night', name === 'night');
+    setOn('t-day', name === 'day'); setOn('t-night', name === 'night');
+    var set = function (id, prop, val) { if (map.getLayer(id)) map.setPaintProperty(id, prop, val); };
+    set('bg', 'background-color', t.bg);
+    set('wood', 'fill-color', t.wood);
+    set('park', 'fill-color', t.park);
+    set('campus-ground', 'fill-color', t.campusGround);
+    set('water', 'fill-color', t.water);
+    set('waterway', 'line-color', t.water);
+    set('rail', 'line-color', t.rail);
+    set('roads-casing', 'line-color', t.casing);
+    set('roads-minor', 'line-color', t.minor);
+    set('roads-major', 'line-color', t.road);
+    set('buildings', 'fill-extrusion-color', t.building);
+    ['road-names', 'place-names', 'poi-labels', 'housenumbers'].forEach(function (id) { set(id, 'text-color', t.label); set(id, 'text-halo-color', t.halo); });
+    set('metro-labels', 'text-color', t.metro); set('metro-labels', 'text-halo-color', t.halo);
+    set('roofs', 'fill-extrusion-color', t.roof);
+    set('campus-roofs', 'fill-extrusion-color', t.campusRoof);
+    set('roads-glow', 'line-opacity', t.glowOpacity);
+    map.setLight({ anchor:'viewport', color:'#ffffff', intensity:t.light, position:[1.4, 200, 50] });
+    setSky(t);
+    setWindows(windowsOn);
+    currentTheme = name;
+    Object.keys(UNIS).forEach(function (u) { if (ST[u].c3) ST[u].c3.setTheme(name); });
+  }
+  document.getElementById('t-day').addEventListener('click', function () { applyTheme('day'); });
+  document.getElementById('t-night').addEventListener('click', function () { applyTheme('night'); });
+};
+window.__tryEngines();
+(function () {
+  var tg = window.Telegram && window.Telegram.WebApp;
+  if (!tg || !tg.initData) return;
+  tg.ready(); tg.expand();
+  document.getElementById('backBtn').style.display = 'none';
+  tg.BackButton.show();
+  tg.BackButton.onClick(function () { location.href = 'index.html'; });
+})();
+</script>
+</body>
+</html>
